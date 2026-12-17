@@ -844,6 +844,59 @@ class TestEvaluate:
         assert defect_rates["evaluator.protected_material_details.detail1_defect_rate"] == 0.5
         assert defect_rates["evaluator.protected_material_details.detail2_defect_rate"] == 0.5
 
+    def test_aggregate_label_defect_metrics_with_several_details_columns(self):
+        """Every evaluator that returns details gets its own detail defect rates, not only the last one."""
+        data = {
+            "code_vulnerability.code_vulnerability_label": [True, False],
+            "code_vulnerability.code_vulnerability_details": [
+                {"sql_injection": True, "path_injection": False},
+                {"sql_injection": False, "path_injection": False},
+            ],
+            "ungrounded_attributes.ungrounded_attributes_label": [False, True],
+            "ungrounded_attributes.ungrounded_attributes_details": [
+                {"emotional_state": False, "protected_class": False},
+                {"emotional_state": True, "protected_class": False},
+            ],
+        }
+        df = pd.DataFrame(data)
+
+        label_cols, defect_rates = _aggregate_label_defect_metrics(df)
+
+        assert label_cols == [
+            "code_vulnerability.code_vulnerability_label",
+            "ungrounded_attributes.ungrounded_attributes_label",
+        ]
+        assert defect_rates == {
+            "code_vulnerability.code_vulnerability_defect_rate": 0.5,
+            "ungrounded_attributes.ungrounded_attributes_defect_rate": 0.5,
+            "code_vulnerability.code_vulnerability_details.sql_injection_defect_rate": 0.5,
+            "code_vulnerability.code_vulnerability_details.path_injection_defect_rate": 0.0,
+            "ungrounded_attributes.ungrounded_attributes_details.emotional_state_defect_rate": 0.5,
+            "ungrounded_attributes.ungrounded_attributes_details.protected_class_defect_rate": 0.0,
+        }
+
+    def test_aggregate_metrics_keeps_details_defect_rates_of_two_evaluators_of_one_kind(self):
+        """Two instances of the same evaluator, compared in one run, each keep their detail defect rates."""
+        data = {
+            "outputs.code_vuln_model_a.code_vulnerability_label": [True, True],
+            "outputs.code_vuln_model_a.code_vulnerability_details": [
+                {"sql_injection": True},
+                {"sql_injection": True},
+            ],
+            "outputs.code_vuln_model_b.code_vulnerability_label": [False, False],
+            "outputs.code_vuln_model_b.code_vulnerability_details": [
+                {"sql_injection": False},
+                np.nan,  # A failed row is left out, as before.
+            ],
+        }
+
+        aggregation = _aggregate_metrics(pd.DataFrame(data), {})
+
+        assert aggregation["code_vuln_model_a.code_vulnerability_defect_rate"] == 1.0
+        assert aggregation["code_vuln_model_b.code_vulnerability_defect_rate"] == 0.0
+        assert aggregation["code_vuln_model_a.code_vulnerability_details.sql_injection_defect_rate"] == 1.0
+        assert aggregation["code_vuln_model_b.code_vulnerability_details.sql_injection_defect_rate"] == 0.0
+
     def test_quotation_fix_test_data(self, quotation_fix_test_data):
         from test_evaluators.test_inputs_evaluators import QuotationFixEval
 
