@@ -4,6 +4,7 @@
 
 ### Bugs Fixed
 
+- `evaluate()` reports detail defect rates, such as `code_vulnerability.code_vulnerability_details.sql_injection_defect_rate`, for every evaluator that returns details. When a run had more than one, for example `CodeVulnerabilityEvaluator` and `UngroundedAttributesEvaluator`, or two `CodeVulnerabilityEvaluator` instances, only the last evaluator's detail defect rates were reported.
 - Fixed default datastore resolution for hub-based projects: the blob storage URL uses the trusted public Azure storage suffix, the datastore storage account name and endpoint are validated, and secrets are listed for the actual default datastore.
 
 ### Other Changes
